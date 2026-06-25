@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Trích xuất Hộ chiếu / Giấy phép lao động / Thẻ tạm trú / Visa → Excel</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+  :root{
+    --ink:#16213E;
+    --ink-light:#2C3D63;
+    --paper:#EDEFE9;
+    --paper-deep:#E2E4DC;
+    --line:#C9CDC2;
+    --red:#A8262B;
+    --red-dim:#A8262B33;
+    --gold:#9C7B33;
+    --text:#191D26;
+    --muted:#5C6270;
+    --good:#2F6E4A;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--paper);
+    color:var(--text);
+    font-family:'IBM Plex Sans',sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:32px 24px 80px;}
+
+  header{
+    display:flex;align-items:center;gap:18px;
+    margin-bottom:8px;
+  }
+  .seal{
+    width:52px;height:52px;border-radius:50%;
+    border:2px solid var(--ink);position:relative;flex:none;
+  }
+  .seal::before{
+    content:'';position:absolute;inset:5px;border:1px solid var(--ink);border-radius:50%;
+  }
+  .seal::after{
+    content:'✦';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    font-size:16px;color:var(--ink);
+  }
+  h1{
+    font-family:'Space Grotesk',sans-serif;
+    font-weight:700;font-size:28px;letter-spacing:-0.01em;margin:0;color:var(--ink);
+  }
+  .subtitle{margin:4px 0 0;color:var(--muted);font-size:14.5px;}
+  .top-note{
+    margin:18px 0 28px;padding:12px 16px;
+    border:1px solid var(--line);border-left:3px solid var(--gold);
+    background:#fff;font-size:13.5px;color:var(--muted);border-radius:0 6px 6px 0;
+  }
+
+  .grid{display:grid;grid-template-columns:340px 1fr;gap:28px;align-items:start;}
+  @media (max-width:880px){.grid{grid-template-columns:1fr;}}
+
+  .panel{
+    background:#fff;border:1px solid var(--line);border-radius:10px;padding:20px;
+  }
+  .panel h2{
+    font-family:'Space Grotesk',sans-serif;font-size:14px;font-weight:700;
+    text-transform:uppercase;letter-spacing:0.08em;color:var(--ink);margin:0 0 14px;
+  }
+
+  .dropzone{
+    border:2px dashed var(--line);border-radius:10px;padding:28px 16px;
+    text-align:center;cursor:pointer;transition:border-color .15s,background .15s;
+    background:var(--paper);position:relative;overflow:hidden;
+  }
+  .dropzone.drag{border-color:var(--gold);background:#fff;}
+  .dropzone svg{width:30px;height:30px;color:var(--ink-light);margin-bottom:8px;}
+  .dropzone .dz-title{font-weight:500;font-size:14.5px;color:var(--text);}
+  .dropzone .dz-sub{font-size:12.5px;color:var(--muted);margin-top:4px;}
+  .scan-line{
+    position:absolute;left:0;right:0;top:0;height:2px;background:var(--gold);
+    box-shadow:0 0 8px var(--gold);opacity:0;
+  }
+  .dropzone.scanning .scan-line{opacity:1;animation:scan 1.4s linear infinite;}
+  @keyframes scan{0%{top:0;}100%{top:100%;}}
+
+  input[type=file]{display:none;}
+
+  .queue{margin-top:16px;display:flex;flex-direction:column;gap:10px;}
+  .item{
+    display:flex;gap:10px;align-items:center;border:1px solid var(--line);
+    border-radius:8px;padding:8px;background:var(--paper);position:relative;
+  }
+  .thumb{
+    width:46px;height:46px;border-radius:5px;object-fit:cover;flex:none;
+    border:1px solid var(--line);background:#fff;
+  }
+  .item-info{flex:1;min-width:0;}
+  .item-name{font-size:12.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .item-status{font-size:11.5px;color:var(--muted);margin-top:2px;}
+  .item-status.err{color:var(--red);}
+  .item-status.ok{color:var(--good);}
+  .doc-badge{
+    display:inline-block;font-size:10.5px;font-weight:500;letter-spacing:.03em;
+    border:1px solid var(--gold);color:var(--gold);border-radius:4px;
+    padding:1px 6px;margin-top:3px;text-transform:uppercase;
+  }
+  .stamp{
+    position:absolute;top:-6px;right:-6px;width:30px;height:30px;border-radius:50%;
+    border:2px solid var(--red);display:flex;align-items:center;justify-content:center;
+    color:var(--red);font-size:13px;transform:rotate(-14deg) scale(1);
+    mix-blend-mode:multiply;background:#fff;
+    animation:stamp .35s cubic-bezier(.2,1.6,.4,1);
+  }
+  @keyframes stamp{0%{opacity:0;transform:rotate(-14deg) scale(2.4);}100%{opacity:1;transform:rotate(-14deg) scale(1);}}
+  .item-del{
+    border:none;background:none;color:var(--muted);cursor:pointer;font-size:16px;
+    padding:4px;line-height:1;flex:none;
+  }
+  .item-del:hover{color:var(--red);}
+  .spinner{
+    width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--ink-light);
+    border-radius:50%;display:inline-block;vertical-align:-2px;margin-right:5px;
+    animation:spin .7s linear infinite;
+  }
+  @keyframes spin{to{transform:rotate(360deg);}}
+
+  .table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px;}
+  table{border-collapse:collapse;width:100%;min-width:920px;}
+  thead th{
+    background:var(--ink);color:#fff;font-size:11px;text-transform:uppercase;letter-spacing:.05em;
+    font-weight:500;text-align:left;padding:9px 10px;white-space:nowrap;
+  }
+  tbody td{
+    border-bottom:1px solid var(--line);padding:5px 6px;vertical-align:middle;
+  }
+  tbody tr:last-child td{border-bottom:none;}
+  tbody tr:hover{background:var(--paper);}
+  td input{
+    width:100%;border:1px solid transparent;background:transparent;
+    font-family:'IBM Plex Mono',monospace;font-size:12.5px;letter-spacing:.02em;
+    text-transform:uppercase;color:var(--text);padding:6px 6px;border-radius:4px;
+  }
+  td input:hover{border-color:var(--line);}
+  td input:focus{outline:none;border-color:var(--gold);background:#fff;}
+  td.del-cell{text-align:center;}
+  td.del-cell button{
+    border:none;background:none;color:var(--muted);cursor:pointer;font-size:15px;
+  }
+  td.del-cell button:hover{color:var(--red);}
+
+  .empty-row td{
+    padding:34px 10px;text-align:center;color:var(--muted);font-family:'IBM Plex Sans',sans-serif;
+    text-transform:none;font-size:13.5px;
+  }
+
+  .actions{display:flex;justify-content:space-between;align-items:center;margin-top:16px;gap:12px;flex-wrap:wrap;}
+  .count{font-size:12.5px;color:var(--muted);}
+  .btn-export{
+    font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:14px;
+    background:var(--ink);color:#fff;border:none;border-radius:7px;
+    padding:11px 22px;cursor:pointer;display:flex;align-items:center;gap:8px;
+    transition:background .15s;
+  }
+  .btn-export:hover{background:var(--ink-light);}
+  .btn-export:disabled{background:var(--line);color:var(--muted);cursor:not-allowed;}
+  .btn-export svg{width:16px;height:16px;}
+
+  .disclaimer{
+    margin-top:28px;font-size:12px;color:var(--muted);line-height:1.6;
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    .stamp,.scan-line,.spinner{animation:none !important;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="seal" aria-hidden="true"></div>
+    <div>
+      <h1>Trích xuất giấy tờ → Excel</h1>
+      <p class="subtitle">Tải hộ chiếu, giấy phép lao động, thẻ tạm trú, visa (ảnh hoặc PDF). Hệ thống tự đọc dữ liệu, ghép theo họ tên và xuất ra một dòng Excel cho mỗi người.</p>
+    </div>
+  </header>
+
+  <div class="top-note">
+    Tệp được gửi đến mô hình AI để đọc thông tin và không được lưu trữ lại trên máy chủ nào ngoài bộ nhớ tạm của trình duyệt. Các giấy tờ của cùng một người sẽ được tự động ghép vào cùng một dòng — ưu tiên ghép theo số hộ chiếu, nếu không đọc được số hộ chiếu thì ghép theo họ tên. Luôn kiểm tra lại số liệu trước khi dùng, vì nhận dạng tự động có thể sai sót, đặc biệt với ảnh mờ hoặc bị chói sáng.
+  </div>
+
+  <div class="grid">
+
+    <div class="panel">
+      <h2>Tải giấy tờ</h2>
+      <div class="dropzone" id="dropzone">
+        <div class="scan-line"></div>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 16V4M12 4l-4 4M12 4l4 4"/><path d="M4 16v3a2 2 0 002 2h12a2 2 0 002-2v-3"/></svg>
+        <div class="dz-title">Kéo file vào đây, hoặc bấm để chọn</div>
+        <div class="dz-sub">Hộ chiếu · Giấy phép lao động · Thẻ tạm trú · Visa — ảnh hoặc PDF, nhiều file cùng lúc</div>
+        <input type="file" id="fileInput" accept="image/*,application/pdf,.pdf" multiple>
+      </div>
+      <div class="queue" id="queue"></div>
+    </div>
+
+    <div class="panel">
+      <h2>Dữ liệu đã trích xuất</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Loại giấy tờ đã đọc</th>
+              <th>Họ và tên</th>
+              <th>Ngày sinh</th>
+              <th>Giới tính</th>
+              <th>Nơi sinh</th>
+              <th>Quốc tịch</th>
+              <th>Số hộ chiếu</th>
+              <th>Loại HC</th>
+              <th>Ngày cấp HC</th>
+              <th>Nơi cấp HC</th>
+              <th>Ngày hết hạn HC</th>
+              <th>Số GPLĐ</th>
+              <th>Thời hạn GPLĐ</th>
+              <th>Số thị thực</th>
+              <th>Ký hiệu</th>
+              <th>Thời hạn tạm trú</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="tbody">
+            <tr class="empty-row"><td colspan="17">Chưa có dữ liệu — tải giấy tờ ở bên trái để bắt đầu.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="actions">
+        <span class="count" id="count">0 người</span>
+        <button class="btn-export" id="exportBtn" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v12M12 15l-4-4M12 15l4-4"/><path d="M4 18v1a2 2 0 002 2h12a2 2 0 002-2v-1"/></svg>
+          Xuất file Excel
+        </button>
+      </div>
+    </div>
+
+  </div>
+
+  <p class="disclaimer">Mẹo: chụp/scan giấy tờ thẳng góc, đủ sáng, không bị lóa để có kết quả đọc chính xác nhất. Nếu một người có nhiều giấy tờ (hộ chiếu, GPLĐ, thẻ tạm trú, visa), hãy tải tất cả lên — hệ thống sẽ tự ghép vào cùng một dòng theo số hộ chiếu (nếu đọc được), hoặc theo họ tên khi không có số hộ chiếu. Sau khi trích xuất, bạn có thể sửa trực tiếp trong bảng trước khi xuất file.</p>
+
+</div>
+
+<script>
+if(window.pdfjsLib){
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+}
+
+const FIELD_KEYS = ['full_name','date_of_birth','sex','place_of_birth','nationality','passport_number','passport_type','date_of_issue','place_of_issue','date_of_expiry','work_permit_number','work_permit_validity','visa_number','visa_symbol','residence_card_validity'];
+const HEADERS = ['Loại giấy tờ đã đọc','Họ và tên','Ngày sinh','Giới tính','Nơi sinh','Quốc tịch','Số hộ chiếu','Loại hộ chiếu','Ngày cấp HC','Nơi cấp HC','Ngày hết hạn HC','Số GPLĐ','Thời hạn GPLĐ','Số thị thực','Ký hiệu','Thời hạn tạm trú'];
+
+const DOC_LABELS = {
+  ho_chieu: 'Hộ chiếu',
+  giay_phep_lao_dong: 'Giấy phép lao động',
+  the_tam_tru: 'Thẻ tạm trú',
+  visa: 'Visa',
+  khac: 'Khác'
+};
+
+const PROMPT = `Bạn là công cụ OCR đọc giấy tờ của người nước ngoài tại Việt Nam. Ảnh có thể là một trong các loại: hộ chiếu (trang thông tin), Giấy phép lao động, Thẻ tạm trú, hoặc visa/thị thực dán trong hộ chiếu.
+
+Bước 1: Xác định loại giấy tờ trong ảnh, gán vào khoá "doc_type" với một trong các giá trị: "ho_chieu", "giay_phep_lao_dong", "the_tam_tru", "visa", "khac".
+
+Bước 2: Trích xuất các trường sau, đúng như in trên giấy tờ. CHỈ điền các trường thực sự xuất hiện trên loại giấy tờ vừa xác định; các trường không liên quan hoặc không đọc được thì để chuỗi rỗng "":
+- full_name: họ và tên đầy đủ
+- date_of_birth: ngày sinh, định dạng DD/MM/YYYY
+- sex: giới tính (M/F hoặc Nam/Nữ)
+- place_of_birth: nơi sinh
+- nationality: quốc tịch
+- passport_number: số hộ chiếu (trên hộ chiếu, hoặc số hộ chiếu ghi trên thẻ tạm trú/GPLĐ/visa nếu có)
+- passport_type: loại hộ chiếu (ví dụ: P, phổ thông, công vụ...)
+- date_of_issue: ngày cấp hộ chiếu, định dạng DD/MM/YYYY
+- place_of_issue: nơi cấp / cơ quan cấp hộ chiếu
+- date_of_expiry: ngày hết hạn hộ chiếu, định dạng DD/MM/YYYY
+- work_permit_number: số Giấy phép lao động
+- work_permit_validity: thời hạn của Giấy phép lao động (ví dụ "01/01/2024 - 01/01/2026", ghi đúng như trên giấy phép)
+- visa_number: số thị thực / số visa
+- visa_symbol: ký hiệu thị thực (ví dụ DN1, LD1, NN1, DT...)
+- residence_card_validity: thời hạn của Thẻ tạm trú (ví dụ "01/01/2024 - 01/01/2026", ghi đúng như trên thẻ)
+
+CHỈ trả về một đối tượng JSON hợp lệ duy nhất gồm khoá "doc_type" và 15 khoá trên, không kèm markdown, không kèm chú thích, không có văn bản nào khác.`;
+
+let queueItems = [];
+let people = [];
+let idCounter = 0;
+
+const dropzone = document.getElementById('dropzone');
+const fileInput = document.getElementById('fileInput');
+const queueEl = document.getElementById('queue');
+const tbody = document.getElementById('tbody');
+const countEl = document.getElementById('count');
+const exportBtn = document.getElementById('exportBtn');
+
+dropzone.addEventListener('click', () => fileInput.click());
+['dragenter','dragover'].forEach(evt=>{
+  dropzone.addEventListener(evt, e=>{e.preventDefault();dropzone.classList.add('drag');});
+});
+['dragleave','drop'].forEach(evt=>{
+  dropzone.addEventListener(evt, e=>{e.preventDefault();dropzone.classList.remove('drag');});
+});
+dropzone.addEventListener('drop', e=>{
+  handleFiles(e.dataTransfer.files);
+});
+fileInput.addEventListener('change', e=>{
+  handleFiles(e.target.files);
+  fileInput.value = '';
+});
+
+function handleFiles(fileList){
+  const files = Array.from(fileList).filter(f=>f.type.startsWith('image/') || f.type === 'application/pdf' || /\.pdf$/i.test(f.name));
+  files.forEach(file=>{
+    const id = 'f' + (++idCounter);
+    const item = { id, file, status:'pending', error:null, docLabel:null, thumb:null };
+    queueItems.push(item);
+    renderQueue();
+    processItem(item);
+  });
+}
+
+function renderQueue(){
+  queueEl.innerHTML = '';
+  queueItems.forEach(r=>{
+    const div = document.createElement('div');
+    div.className = 'item';
+    const img = document.createElement('img');
+    img.className = 'thumb';
+    img.src = r.thumb || '';
+    div.appendChild(img);
+
+    const info = document.createElement('div');
+    info.className = 'item-info';
+    const nameEl = document.createElement('div');
+    nameEl.className = 'item-name';
+    nameEl.textContent = r.file.name;
+    const statusEl = document.createElement('div');
+    statusEl.className = 'item-status' + (r.status==='error'?' err':r.status==='done'?' ok':'');
+    if(r.status==='pending' || r.status==='processing'){
+      statusEl.innerHTML = '<span class="spinner"></span>Đang đọc dữ liệu…';
+    } else if(r.status==='done'){
+      statusEl.textContent = 'Đã đọc xong';
+    } else if(r.status==='error'){
+      statusEl.textContent = 'Lỗi: ' + (r.error || 'không đọc được');
+    }
+    info.appendChild(nameEl);
+    info.appendChild(statusEl);
+    if(r.status==='done' && r.docLabel){
+      const badge = document.createElement('span');
+      badge.className = 'doc-badge';
+      badge.textContent = r.docLabel;
+      info.appendChild(badge);
+    }
+    div.appendChild(info);
+
+    if(r.status==='done'){
+      const stamp = document.createElement('div');
+      stamp.className = 'stamp';
+      stamp.innerHTML = '✓';
+      div.appendChild(stamp);
+    }
+
+    const del = document.createElement('button');
+    del.className = 'item-del';
+    del.innerHTML = '✕';
+    del.onclick = ()=>{ queueItems = queueItems.filter(x=>x.id!==r.id); renderQueue(); };
+    div.appendChild(del);
+
+    queueEl.appendChild(div);
+  });
+}
+
+function renderTable(){
+  tbody.innerHTML = '';
+  if(people.length===0){
+    tbody.innerHTML = '<tr class="empty-row"><td colspan="17">Chưa có dữ liệu — tải giấy tờ ở bên trái để bắt đầu.</td></tr>';
+  } else {
+    people.forEach(p=>{
+      const tr = document.createElement('tr');
+
+      const docTd = document.createElement('td');
+      const docInput = document.createElement('input');
+      docInput.value = Array.from(p.docTypes).map(t=>DOC_LABELS[t]||t).join(', ');
+      docInput.readOnly = true;
+      docTd.appendChild(docInput);
+      tr.appendChild(docTd);
+
+      FIELD_KEYS.forEach(key=>{
+        const td = document.createElement('td');
+        const input = document.createElement('input');
+        input.value = p.fields[key] || '';
+        input.addEventListener('input', e=>{ p.fields[key] = e.target.value; });
+        td.appendChild(input);
+        tr.appendChild(td);
+      });
+      const delTd = document.createElement('td');
+      delTd.className = 'del-cell';
+      const delBtn = document.createElement('button');
+      delBtn.innerHTML = '✕';
+      delBtn.onclick = ()=>{ people = people.filter(x=>x.id!==p.id); renderTable(); };
+      delTd.appendChild(delBtn);
+      tr.appendChild(delTd);
+      tbody.appendChild(tr);
+    });
+  }
+  countEl.textContent = people.length + ' người';
+  exportBtn.disabled = people.length===0;
+}
+
+function resizeImageEl(img){
+  const maxDim = 1500;
+  let { width, height } = img;
+  if(width > maxDim || height > maxDim){
+    const scale = maxDim / Math.max(width, height);
+    width = Math.round(width * scale);
+    height = Math.round(height * scale);
+  }
+  const canvas = document.createElement('canvas');
+  canvas.width = width; canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(img, 0, 0, width, height);
+  const dataUrl = canvas.toDataURL('image/jpeg', 0.88);
+  return { dataUrl, base64: dataUrl.split(',')[1], mediaType: 'image/jpeg' };
+}
+
+function readImageFile(file){
+  return new Promise((resolve, reject)=>{
+    const img = new Image();
+    const reader = new FileReader();
+    reader.onload = ()=>{
+      img.onload = ()=> resolve(resizeImageEl(img));
+      img.onerror = reject;
+      img.src = reader.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+async function readPdfFile(file){
+  const buffer = await file.arrayBuffer();
+  const pdf = await pdfjsLib.getDocument({ data: buffer }).promise;
+  const page = await pdf.getPage(1);
+  const viewport = page.getViewport({ scale: 2 });
+  const canvas = document.createElement('canvas');
+  canvas.width = viewport.width;
+  canvas.height = viewport.height;
+  const ctx = canvas.getContext('2d');
+  await page.render({ canvasContext: ctx, viewport }).promise;
+  const dataUrl = canvas.toDataURL('image/jpeg', 0.88);
+  return { dataUrl, base64: dataUrl.split(',')[1], mediaType: 'image/jpeg' };
+}
+
+function fileToImage(file){
+  const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+  return isPdf ? readPdfFile(file) : readImageFile(file);
+}
+
+function normalizeName(name){
+  return (name || '').toString().trim().toUpperCase().replace(/\s+/g,' ');
+}
+
+function normalizeId(value){
+  return (value || '').toString().trim().toUpperCase().replace(/\s+/g,'');
+}
+
+function mergeIntoPeople(parsed){
+  const docType = DOC_LABELS[parsed.doc_type] ? parsed.doc_type : 'khac';
+  const incomingPassport = normalizeId(parsed.passport_number);
+  const incomingName = normalizeName(parsed.full_name);
+  let person = null;
+  if(incomingPassport){
+    person = people.find(p => normalizeId(p.fields.passport_number) === incomingPassport);
+  }
+  if(!person && incomingName){
+    person = people.find(p => normalizeName(p.fields.full_name) === incomingName);
+  }
+  if(!person){
+    person = {
+      id: 'p' + (++idCounter),
+      docTypes: new Set(),
+      fields: Object.fromEntries(FIELD_KEYS.map(k=>[k,'']))
+    };
+    people.push(person);
+  }
+  person.docTypes.add(docType);
+  FIELD_KEYS.forEach(k=>{
+    const val = (parsed[k] || '').toString().trim();
+    if(val && !person.fields[k]){
+      person.fields[k] = val;
+    }
+  });
+  return DOC_LABELS[docType];
+}
+
+async function processItem(item){
+  item.status = 'processing';
+  renderQueue();
+  dropzone.classList.add('scanning');
+  try{
+    const { dataUrl, base64, mediaType } = await fileToImage(item.file);
+    item.thumb = dataUrl;
+
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method:'POST',
+      headers:{ 'Content-Type':'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-6',
+        max_tokens: 1000,
+        messages: [{
+          role:'user',
+          content:[
+            { type:'image', source:{ type:'base64', media_type: mediaType, data: base64 } },
+            { type:'text', text: PROMPT }
+          ]
+        }]
+      })
+    });
+    const data = await res.json();
+    const textBlock = (data.content || []).map(b=>b.text||'').join('\n');
+    const cleaned = textBlock.replace(/```json|```/g,'').trim();
+    const parsed = JSON.parse(cleaned);
+
+    item.docLabel = mergeIntoPeople(parsed);
+    item.status = 'done';
+  }catch(err){
+    item.status = 'error';
+    item.error = 'không đọc được, vui lòng nhập tay';
+  }
+  renderQueue(); renderTable();
+  if(!queueItems.some(r=>r.status==='processing')){
+    dropzone.classList.remove('scanning');
+  }
+}
+
+exportBtn.addEventListener('click', ()=>{
+  const aoa = [HEADERS];
+  people.forEach(p=>{
+    const docCol = Array.from(p.docTypes).map(t=>DOC_LABELS[t]||t).join(', ');
+    aoa.push([docCol, ...FIELD_KEYS.map(k=>p.fields[k] || '')]);
+  });
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws['!cols'] = HEADERS.map(()=>({ wch: 18 }));
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Giay to');
+  XLSX.writeFile(wb, 'thong-tin-giay-to.xlsx');
+});
+</script>
+</body>
+</html>
